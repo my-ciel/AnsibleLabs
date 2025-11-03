@@ -1,0 +1,75 @@
+---
+- name: Deploy metrics collector as a systemd service
+  hosts: web,db
+  become: true
+
+  tasks:
+    - name: Ensure prerequisites
+      ansible.builtin.apt:
+        name:
+          - python3
+          - iproute2     
+        state: present
+        update_cache: yes
+
+    - name: Copy metrics collector script
+      ansible.builtin.copy:
+        src: ./metrics_collector.py
+        dest: /usr/local/bin/metrics_collector.py
+        mode: '0755'
+
+    - name: Create systemd unit for metrics collector
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/metrics-collector.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Metrics Collector (JSONL)
+          After=network.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/bin/env python3 /usr/local/bin/metrics_collector.py
+          Restart=always
+          RestartSec=5
+          Nice=10
+          # 표준출력은 journald로 남습니다 (journalctl -u metrics-collector)
+          # 파일 기록은 스크립트가 /var/log/metrics.jsonl에 수행
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Reload systemd and enable+start service
+      ansible.builtin.systemd:
+        name: metrics-collector.service
+        daemon_reload: yes
+        enabled: yes
+        state: started
+
+    # --- 빠른 확인(즉시) ---
+    - name: Check service active status
+      ansible.builtin.shell: systemctl is-active metrics-collector.service
+      register: svc
+      changed_when: false
+
+    - name: Show service status
+      ansible.builtin.debug:
+        msg: "metrics-collector.service is {{ svc.stdout }}"
+
+    - name: Show last few journal lines (might be empty right away)
+      ansible.builtin.shell: journalctl -u metrics-collector --no-pager -n 5 || true
+      register: jlog
+      changed_when: false
+
+    - name: Journal tail
+      ansible.builtin.debug:
+        var: jlog.stdout
+
+    - name: Check if metrics file exists (first line는 60초 내 생김)
+      ansible.builtin.shell: ls -l /var/log/metrics.jsonl || true
+      register: ls_metrics
+      changed_when: false
+
+    - name: Show metrics.jsonl existence
+      ansible.builtin.debug:
+        var: ls_metrics.stdout

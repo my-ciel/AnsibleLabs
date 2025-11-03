@@ -1,0 +1,15 @@
+---
+- name: Fetch metrics logs from servers
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Fetch /var/log/metrics.jsonl
+      ansible.builtin.fetch:
+        src: /var/log/metrics.jsonl
+        dest: ./dataset/{{ inventory_hostname }}.jsonl
+        flat: yes
+
+    - name: Show fetch completion
+      ansible.builtin.debug:
+        msg: "Metrics file from {{ inventory_hostname }} has been fetched to ./dataset/"

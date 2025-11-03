@@ -1,0 +1,39 @@
+---
+- name: Install and verify MySQL DB 
+  hosts: db
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Install MySQL server
+      ansible.builtin.apt:
+        name: mysql-server
+        state: present
+
+    - name: Enable and start MySQL service 
+      ansible.builtin.service:
+        name: mysql
+        state: started
+        enabled: true
+
+    - name: Wait for MySQL socket to be ready
+      ansible.builtin.wait_for:
+        path: /var/run/mysqld/mysqld.sock
+        state: present
+        timeout: 30
+
+    - name: Health check - mysqladmin ping
+      ansible.builtin.command: mysqladmin ping --silent
+      register: mysql_ping
+      changed_when: false
+
+    - name: Show MySQL version  
+      ansible.builtin.command: mysql -NBe "SELECT VERSION();"
+      register: mysql_version
+      changed_when: false
+
+    - name: Print version
+      ansible.builtin.debug:
+        msg: "MySQL version: {{ mysql_version.stdout }}"

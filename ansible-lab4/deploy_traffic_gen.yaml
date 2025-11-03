@@ -1,0 +1,35 @@
+---
+- name: Deploy and run traffic generator (no logging)
+  hosts: web,db
+  become: true
+
+  tasks:
+    - name: Ensure prerequisites (python3, curl)
+      ansible.builtin.apt:
+        name:
+          - python3
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Copy traffic generator script
+      ansible.builtin.copy:
+        src: ./traffic_gen.py
+        dest: /usr/local/bin/traffic_gen.py
+        mode: '0755'
+
+    - name: Start traffic generator in background if not running
+      ansible.builtin.shell: >
+        pgrep -f /usr/local/bin/traffic_gen.py ||
+        (nohup /usr/local/bin/traffic_gen.py >/dev/null 2>&1 &)
+      args:
+        executable: /bin/bash   # ← 작은따옴표 제거!
+
+    - name: Verify traffic generator is running
+      ansible.builtin.shell: pgrep -af /usr/local/bin/traffic_gen.py
+      register: tg_ps
+      changed_when: false
+
+    - name: Show running process
+      ansible.builtin.debug:
+        var: tg_ps.stdout

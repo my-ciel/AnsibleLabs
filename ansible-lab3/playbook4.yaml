@@ -1,0 +1,28 @@
+---
+- name: Create a new 'demo' user on Web Servers
+  hosts: web
+
+  # -----------------------------------------------
+  # 플레이 변수 (Play Variables) 정의 
+  # -----------------------------------------------
+  vars:
+    new_user: "demo"
+    user_comment: "Demo User for Ansible"
+    user_shell: "/bin/bash"
+    primary_group: "demo"
+  # -----------------------------------------------
+
+  tasks:
+    - name: "1. Ensure the primary group '{{ primary_group }}' exists"
+      ansible.builtin.group:
+        name: "{{ primary_group }}"
+        state: present
+
+    - name: "2. Create the user '{{ new_user }}'"
+      ansible.builtin.user:
+        name: "{{ new_user }}"
+        comment: "{{ user_comment }}"
+        shell: "{{ user_shell }}"
+        group: "{{ primary_group }}"   
+        create_home: yes             # 홈 디렉터리 생성
+        state: present

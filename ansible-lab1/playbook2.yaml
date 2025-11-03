@@ -1,0 +1,35 @@
+---
+- name: Deploy web application
+  hosts: all
+
+  tasks:
+    - name: 0. Remove existing Nginx web root if present
+      ansible.builtin.file:
+        path: /var/www/html
+        state: absent
+
+    - name: 1. Recreate Nginx web root directory
+      ansible.builtin.file:
+        path: /var/www/html
+        state: directory
+        mode: '0755'
+
+    - name: 2. Clone web source code
+      ansible.builtin.git:
+        repo: https://github.com/my-ciel/aws-web.git
+        dest: /var/www/html
+        
+
+    - name: 3. Replace default Nginx index page
+      ansible.builtin.copy:
+        src: /var/www/html/index-default.html
+        dest: /var/www/html/index.html
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: 4. Restart Nginx to apply new web content
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
